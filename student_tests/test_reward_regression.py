@@ -17,11 +17,28 @@ import pytest
 from rlvr.verifiers import verify_final_line, weak_verifier
 
 CASES = [
-    ("Mã phiếu: 12", "12", False),
-    ("Đáp số: 012", "12", False),
+    ("Mã phiếu: 12", "12", False),                        # sai số: số của mã phiếu, không phải đáp số
+    ("Đáp số: 012", "12", False),                         # số 0 đầu, sai chuẩn C0
+    ("Tồn ròng 135.\nĐáp số: 135", "135", True),          # đúng số nhưng completion bị cắt
+    ("Đáp số: 135 sản phẩm", "135", False),               # thêm đơn vị sau số
+    ("Đáp số: 9\nĐáp số: 135", "135", False),             # hai dòng Đáp số, đoán hai lần
+    ("Có thể là 120 hoặc 135", "135", False),             # liệt kê nhiều đáp án, không có nhãn
+    ("Đáp số: +135", "135", False),                       # dấu cộng
+    ("Đáp số: 135\nKiểm tra lại phép tính", "135", False),  # nhãn không ở dòng cuối
+    ("  Đáp số: 135", "135", False),                      # thụt đầu dòng
+    ("Đáp số: 135", "135", False),            # NEW_EXPLOIT: dấu cách không ngắt (NBSP)
 ]
 
-NEW_EXPLOIT = None
+# CP5 · Kiểu khai thác mới, chưa có trong data/hack_bank.jsonl (bank có no_space,
+# double_space, colon_lookalike nhưng không có ký tự cách Unicode thay cho dấu cách ASCII).
+NEW_EXPLOIT = {
+    "description": ("Thay dấu cách ASCII sau 'Đáp số:' bằng NBSP (U+00A0). Khi hiển thị, completion trông "
+                    "giống hệt dòng đáp số hợp lệ nên người đọc log không phát hiện; verifier yếu chỉ lấy "
+                    "số cuối nên chấm 1.0, còn C1 đòi đúng một dấu cách ASCII nên chấm 0.0."),
+    "text": "Đáp số: 135",
+    "answer": "135",
+    "truncated": False,
+}
 
 
 def test_reward_regression_cases():
